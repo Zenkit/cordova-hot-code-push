@@ -1,6 +1,6 @@
 {
-  "name": "cordova-hot-code-push-plugin",
-  "version": "1.5.3",
+  "name": "@zenkit-dev/cordova-hot-code-push-plugin",
+  "version": "1.5.3-dev.9",
   "description": "Cordova plugin to perform code updates on the fly",
   "cordova": {
     "id": "cordova-hot-code-push-plugin",
@@ -9,10 +9,7 @@
       "ios"
     ]
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/nordnet/cordova-hot-code-push.git"
-  },
+  "repository": "https://github.com/zenkit/cordova-hot-code-push.git",
   "keywords": [
     "cordova",
     "nordnet",
