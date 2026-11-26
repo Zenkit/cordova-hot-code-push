@@ -6,7 +6,7 @@
 
 #import "HCPAppUpdateRequestAlertDialog.h"
 
-@interface HCPAppUpdateRequestAlertDialog()<UIAlertViewDelegate> {
+@interface HCPAppUpdateRequestAlertDialog() {
     NSString *_message;
     NSString *_storeUrl;
     void (^_onSuccess)();
@@ -29,22 +29,43 @@
     return self;
 }
 
-- (void)show {
+- (void)showFromViewController:(UIViewController *)viewController {
     NSString *positiveButtonTitle = NSLocalizedString(@"OK", @"");
     NSString *negativeButtontitle = NSLocalizedString(@"Cancel", @"");
 
-    UIAlertView *alertView = [[UIAlertView alloc] initWithTitle:@"" message:_message delegate:self cancelButtonTitle:positiveButtonTitle otherButtonTitles:negativeButtontitle, nil];
-
-    [alertView show];
-}
-
-- (void)alertView:(UIAlertView *)alertView clickedButtonAtIndex:(NSInteger)buttonIndex {
-    if (buttonIndex == alertView.cancelButtonIndex) {
-        _onSuccess();
-        [[UIApplication sharedApplication] openURL:[NSURL URLWithString:_storeUrl]];
-    } else {
-        _onFailure();
+    UIViewController *presenter = viewController;
+    while (presenter.presentedViewController) {
+        presenter = presenter.presentedViewController;
     }
+    if (presenter == nil) {
+        NSLog(@"HotCodePushError: Can't present app update dialog, no view controller.");
+        return;
+    }
+
+    void (^onSuccess)() = _onSuccess;
+    void (^onFailure)() = _onFailure;
+    NSString *storeUrl = _storeUrl;
+
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@""
+                                                                   message:_message
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+
+    [alert addAction:[UIAlertAction actionWithTitle:positiveButtonTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        if (onSuccess) {
+            onSuccess();
+        }
+        NSURL *url = [NSURL URLWithString:storeUrl];
+        if (url != nil) {
+            [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
+        }
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:negativeButtontitle style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+        if (onFailure) {
+            onFailure();
+        }
+    }]];
+
+    [presenter presentViewController:alert animated:YES completion:nil];
 }
 
 @end

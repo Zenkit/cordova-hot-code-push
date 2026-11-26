@@ -775,7 +775,7 @@ static NSString *const DEFAULT_STARTING_PAGE = @"index.html";
         _appUpdateRequestDialog = nil;
     }];
     
-    [_appUpdateRequestDialog show];
+    [_appUpdateRequestDialog showFromViewController:self.viewController];
 }
 
 - (void)jsIsUpdateAvailableForInstallation:(CDVInvokedUrlCommand *)command {

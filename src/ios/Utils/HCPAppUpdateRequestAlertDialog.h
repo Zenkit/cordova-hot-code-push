@@ -5,6 +5,7 @@
 //
 
 #import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
 
 /**
  Helper class to construct and show alert dialog to the user with prompt for application update through the App Store.
@@ -25,7 +26,9 @@
 
 /**
  *  Show dialog to the user.
+ *
+ *  @param viewController view controller to present the dialog from
  */
-- (void)show;
+- (void)showFromViewController:(UIViewController *)viewController;
 
 @end
