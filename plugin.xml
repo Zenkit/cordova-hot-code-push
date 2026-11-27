@@ -33,4 +33,28 @@
 		<source-file src="src/ios/Core/HCPStorage.swift" target-dir="Core" />
 		<source-file src="src/ios/Core/HCPUpdater.swift" target-dir="Core" />
 	</platform>
+	<platform name="android">
+		<config-file parent="/*" target="res/xml/config.xml">
+			<feature name="HotCodePush">
+				<param name="android-package" value="com.zenkit.hotcodepush.HotCodePushPlugin" />
+				<!-- Required: the plugin must exist before the start page loads to serve it -->
+				<param name="onload" value="true" />
+			</feature>
+		</config-file>
+		<config-file parent="/manifest" target="AndroidManifest.xml">
+			<uses-permission android:name="android.permission.INTERNET" />
+		</config-file>
+		<!-- The plugin is written in Kotlin -->
+		<config-file parent="/*" target="config.xml">
+			<preference name="GradlePluginKotlinEnabled" value="true" />
+		</config-file>
+		<source-file src="src/android/HotCodePushPlugin.kt" target-dir="java/com/zenkit/hotcodepush" />
+		<source-file src="src/android/core/HcpError.kt" target-dir="java/com/zenkit/hotcodepush/core" />
+		<source-file src="src/android/core/HttpClient.kt" target-dir="java/com/zenkit/hotcodepush/core" />
+		<source-file src="src/android/core/Manifest.kt" target-dir="java/com/zenkit/hotcodepush/core" />
+		<source-file src="src/android/core/Serving.kt" target-dir="java/com/zenkit/hotcodepush/core" />
+		<source-file src="src/android/core/State.kt" target-dir="java/com/zenkit/hotcodepush/core" />
+		<source-file src="src/android/core/Storage.kt" target-dir="java/com/zenkit/hotcodepush/core" />
+		<source-file src="src/android/core/Updater.kt" target-dir="java/com/zenkit/hotcodepush/core" />
+	</platform>
 </plugin>
