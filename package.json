@@ -36,7 +36,7 @@
 		"test": "npm run test:js && npm run test:ios && npm run test:android",
 		"test:android": "gradle -p tests/android test --console=plain",
 		"test:ios": "swift test",
-		"test:js": "npm run build && node --test tests/js/ tests/fixtures/"
+		"test:js": "npm run build && node --test 'tests/js/*.test.js'"
 	},
 	"devDependencies": {
 		"oxfmt": "^0.80.0",
