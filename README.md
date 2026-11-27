@@ -1,117 +1,109 @@
-# THIS PROJECT IS DEPRECATED
+# Cordova Hot Code Push
 
-We are not using this repo anymore, and we lack the manpower and the experience needed to maintain it. We are aware of the inconveniece that this may cause you. Feel free to use it as is, or create your own fork. See https://github.com/nordnet/cordova-hot-code-push/issues/371 for more information.
+Updates the web content of a Cordova app from a server without a store release.
 
-# Cordova Hot Code Push Plugin
+Version 2 is a rewrite of the [nordnet plugin](https://github.com/nordnet/cordova-hot-code-push) for current Cordova:
+the app is served through the platform's app scheme (iOS `app://<hostname>`, Android `https://localhost`) instead of `file://`.
 
-This plugin provides functionality to perform automatic updates of the web based content in your application. Basically, everything that is stored in `www` folder of your Cordova project can be updated using this plugin.
+- iOS: cordova-ios 8+, served through `CDVPluginSchemeHandler`.
+- Android: cordova-android 15+, served through the WebView asset loader (`CordovaPlugin.getPathHandler`).
 
-When you publish your application on the store - you pack in it all your web content: html files, JavaScript code, images and so on. There are two ways how you can update it:
+## How it works
 
-1. Publish new version of the app on the store. But it takes time, especially with the App Store.
-2. Sacrifice the offline feature and load all the pages online. But as soon as Internet connection goes down - application won't work.
+The app starts from the web content bundled with it. `fetchUpdate` downloads a newer release next to it,
+`installUpdate` switches to it and reloads the page.
 
-This plugin is intended to fix all that. When user starts the app for the first time - it copies all the web files onto the external storage. From this moment all pages are loaded from the external folder and not from the packed bundle. On every launch plugin connects to your server (with optional authentication, see fetchUpdate() below) and checks if the new version of web project is available for download. If so - it loads it on the device and installs on the next launch.
+- The server provides `chcp.json` (`{"content_url": "…", "release": "…"}`) and `<content_url>/chcp.manifest`
+  (`[{"file": "…", "hash": "<md5>"}]`) plus the files. Both files are also part of the bundled www.
+- Only files whose hash changed are downloaded; unchanged files are copied from the current release.
+- A release is built in a staging folder, every file is verified (MD5) and flushed to disk, then the folder is
+  renamed into place. Only then does the state switch to it. A crash at any point leaves the previous release in use.
+- Only files listed in the active release's manifest are served by the plugin. Everything else (`cordova.js`,
+  `cordova_plugins.js`, `plugins/`, native file URLs) is served by Cordova from the bundle, so it always matches the
+  native code.
+- A store update or reinstall with a different bundled release drops downloaded releases: the bundle wins.
 
-As a result, your application receives updates of the web content as soon as possible, and still can work in offline mode. Also, plugin allows you to specify dependency between the web release and the native version to make sure, that new release will work on the older versions of the application.
+Files on the device: iOS `Library/Application Support/web-updates/`, Android `noBackupFilesDir/web-updates/`.
 
-**Is it fine with App Store?** Yes, it is... as long as your content corresponds to what application is intended for and you don't ask user to click some button to update the web content. For more details please refer to [this wiki page](https://github.com/nordnet/cordova-hot-code-push/wiki/App-Store-FAQ).
+## Configuration
 
-## Supported platforms
-
-- Android 4.0.0 or above.
-- iOS 7.0 or above. Xcode 7 is required.
-
-### Installation
-
-This requires cordova 5.0+ (current stable 1.5.3)
-
-```sh
-cordova plugin add cordova-hot-code-push-plugin
-```
-
-It is also possible to install via repo url directly (__unstable__)
-```sh
-cordova plugin add https://github.com/nordnet/cordova-hot-code-push.git
-```
-
-At the end of the installation plugin will recommend you to install [Cordova Hot Code Push CLI client](https://github.com/nordnet/cordova-hot-code-push-cli). This client will help you to:
-- easily generate necessary configuration files;
-- launch local server to listen for any changes in the web project and deploy new version immediately on the app.
-
-Of course, you can use this plugin without the CLI client, but it will make your life easier.
-
-### Quick start guide
-
-In this guide we will show how quickly you can test this plugin and start using it for development. For that we will install [development add-on](https://github.com/nordnet/cordova-hot-code-push/wiki/Local-Development-Plugin).
-
-1. Create new Cordova project using command line interface and add iOS/Android platforms:
-
-  ```sh
-  cordova create TestProject com.example.testproject TestProject
-  cd ./TestProject
-  cordova platform add android
-  cordova platform add ios
-  ```
-  Or use the existing one.
-
-2. Add plugin:
-
-  ```sh
-  cordova plugin add cordova-hot-code-push-plugin
-  ```
-
-3. Add plugin for local development:
-
-  ```sh
-  cordova plugin add cordova-hot-code-push-local-dev-addon
-  ```
-
-4. Install Cordova Hot Code Push CLI client:
-
-  ```sh
-  npm install -g cordova-hot-code-push-cli
-  ```
-
-5. Start local server by executing:
-
-  ```sh
-  cordova-hcp server
-  ```
-
-  As a result you will see something like this:
-  ```
-  Running server
-  Checking:  /Cordova/TestProject/www
-  local_url http://localhost:31284
-  Warning: .chcpignore does not exist.
-  Build 2015.09.02-10.17.48 created in /Cordova/TestProject/www
-  cordova-hcp local server available at: http://localhost:31284
-  cordova-hcp public server available at: https://5027caf9.ngrok.com
-  ```
-
-6. Open new console window, go to the project root and launch the app:
-
-  ```sh
-  cordova run
-  ```
-
-  Wait until application is launched for both platforms.
-
-7. Now open your `index.html` page in `www` folder of the `TestProject`, change something in it and save. In a few seconds you will see updated page on the launched devices (emulators).
-
-From this point you can do local development, where all the changes are uploaded on the devices without the need to restart applications on every change you made.
-
-For production build do not forget to add the following to your `config.xml` file as it is a required property. Checkout the [wiki](https://github.com/nordnet/cordova-hot-code-push/wiki/Cordova-config-preferences) for more information:
+In the app's `config.xml`:
 
 ```xml
 <chcp>
-    <config-file url="https://5027caf9.ngrok.com/chcp.json"/>
+	<config-file url="https://example.com/www/chcp.json" />
 </chcp>
+
+<platform name="ios">
+	<!-- Optional: a host on the same site as your API, so the WebView sends its cookies to the API -->
+	<preference name="scheme" value="app" />
+	<preference name="hostname" value="app.example.com" />
+</platform>
 ```
 
-### Documentation
+Android must not use `AndroidInsecureFileModeEnabled` (file mode). Keep the Android `hostname` at `localhost` unless no
+real server uses that host: the asset loader answers every request to it.
 
-All documentation can be found in details in our [Wiki on GitHub](https://github.com/nordnet/cordova-hot-code-push/wiki).
+## JavaScript API
 
-If you have some questions/problems/suggestions - don't hesitate to post a [thread](https://github.com/nordnet/cordova-hot-code-push/issues). If it's an actual issue - please, follow [this guide](https://github.com/nordnet/cordova-hot-code-push/wiki/Issue-creation-guide) on how to do that properly.
+```js
+chcp.isUpdateAvailableForInstallation((error, data) => {}); // data: {readyToInstallVersion, currentVersion}
+chcp.fetchUpdate((error, data) => {}); // data: {config: {release, content_url}}
+chcp.installUpdate(error => {}); // reloads the page on success
+chcp.getVersionInfo((error, data) => {}); // {currentWebVersion, readyToInstallWebVersion, appVersion, buildVersion}
+```
+
+Errors are `{code, description}` with the codes in `chcp.error` (same numbers as 1.x). Document events:
+`chcp_updateIsReadyToInstall`, `chcp_updateLoadFailed`, `chcp_updateInstallFailed` (`event.detail.error`).
+
+Typical use: on `deviceready`, install a downloaded release if there is one (cold start), otherwise fetch in the
+background; on `resume`, only fetch.
+
+## Security
+
+Release builds only accept `https` for the config URL and `content_url`: the MD5 hashes come over the same connection
+as the files, so they protect against broken downloads, not against a network that rewrites them. Debug builds also
+accept `http` (for the fake update server in the tests).
+
+## Limitations
+
+- **No rollback when a release doesn't boot.** A release with broken JavaScript passes the hash check and stays
+  active. Since the app's JavaScript triggers `fetchUpdate`, such a release can't download its own fix; a store update
+  or a reinstall goes back to the bundled release. Test every release in the app before deploying it.
+- **No ordering of releases.** Releases are only compared for equality, so the plugin installs whatever release the
+  server announces, even one older than the app's bundle. Keep the server's release at least as new as the newest
+  store build.
+
+## Upgrading from 1.x
+
+- The app moves from `file://` to the app scheme, so the WebView's storage starts empty (users log in again).
+  The plugin removes the 1.x copies of the web content, its preferences and the web storage of the old `file://` origin
+  once at the first start. On Android the old origin's IndexedDB is removed; WebView keeps listing the origin afterwards,
+  so its localStorage (a few KB) may stay.
+- Removed: automatic download/install, `chcp.configure`, `chcp.requestApplicationUpdate`, the other events,
+  `min_native_interface`, the `cordova-hcp` CLI and build hooks.
+
+## Development
+
+```sh
+npm install
+npm test             # JS + Swift core (swift test) + Kotlin core (gradle, JDK 21)
+npm run lint && npm run format:check
+```
+
+End-to-end tests run the real app against a fake update server:
+
+```sh
+node tests/fixtures/make-release.js --from <app www> --out <dir>/B --release B --content-url http://127.0.0.1:8787/releases/B
+node tests/server/server.js --root <dir> --port 8787 --release B
+# iOS simulator:     xcrun simctl launch <udid> <app id> -chcpConfigUrl http://127.0.0.1:8787/chcp.json
+# Android emulator:  tests/e2e/android-allow-test-server.sh <app>/platforms/android
+#                    adb reverse tcp:8787 tcp:8787
+#                    adb shell am start -n <app id>/.MainActivity --es chcpConfigUrl http://127.0.0.1:8787/chcp.json
+```
+
+The config URL override only works in debug builds.
+
+## License
+
+MIT, originally by Nikolay Demyankov for Nordnet Bank AB.
