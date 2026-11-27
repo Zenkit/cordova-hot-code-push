@@ -91,13 +91,28 @@ final class HCPPlugin: CDVPlugin, CDVPluginSchemeHandler {
 		return delegate.url.flatMap(URL.init(string:))
 	}
 
-	/// The 1.x plugin's copied www folders and preferences.
+	/// The 1.x plugin's copied www folders and preferences, and the web storage (localStorage, IndexedDB, …)
+	/// of the old `file://` origin, which the app no longer uses since it runs on the app scheme.
 	private static func removeLegacyFiles() {
 		if let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
 			let bundleId = Bundle.main.bundleIdentifier ?? ""
 			try? FileManager.default.removeItem(at: applicationSupport.appendingPathComponent(bundleId).appendingPathComponent("cordova-hot-code-push-plugin"))
 		}
 		UserDefaults.standard.removeObject(forKey: "plugin_config")
+		DispatchQueue.main.async {
+			// WebKit lists the file:// origin with a localized name ("Local documents on your computer"), every web origin by its domain.
+			// So the file origin is the record without a dot in its name; cookies are never touched.
+			let store = WKWebsiteDataStore.default()
+			var types = WKWebsiteDataStore.allWebsiteDataTypes()
+			types.remove(WKWebsiteDataTypeCookies)
+			store.fetchDataRecords(ofTypes: types) { records in
+				let fileOrigin = records.filter { !$0.displayName.contains(".") && $0.displayName != "localhost" }
+				guard !fileOrigin.isEmpty else { return }
+				store.removeData(ofTypes: types, for: fileOrigin) {
+					NSLog("[HCP] Removed the web storage of the old file:// origin (%@)", fileOrigin.map(\.displayName).joined(separator: ", "))
+				}
+			}
+		}
 	}
 
 	private static func pathWithoutQuery(_ page: String) -> String {
