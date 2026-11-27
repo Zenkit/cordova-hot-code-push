@@ -1,1 +1,10 @@
 .DS_Store
+node_modules/
+# Built from src/js by `npm run build` (runs in prepare)
+www/
+# swift test
+.build/
+.swiftpm/
+# tests/android
+.gradle/
+tests/android/build/

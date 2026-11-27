@@ -1,0 +1,47 @@
+import { defineConfig } from 'oxlint';
+
+export default defineConfig({
+	plugins: ['eslint', 'typescript', 'unicorn', 'oxc', 'import', 'node', 'promise'],
+	categories: { correctness: 'error', suspicious: 'error', perf: 'error' },
+	options: { reportUnusedDisableDirectives: 'error' },
+	rules: {
+		// Test scripts run their steps one after another on purpose
+		'no-await-in-loop': 'off',
+
+		// Autofixable style
+		'curly': 'error',
+		'eqeqeq': ['error', 'always', { null: 'ignore' }],
+		'no-else-return': ['error', { allowElseIf: false }],
+		'no-implicit-coercion': 'error',
+		'no-var': 'error',
+		'one-var': ['error', 'never'],
+		'operator-assignment': 'error',
+		'prefer-const': ['error', { destructuring: 'all', ignoreReadBeforeAssign: true }],
+		'prefer-exponentiation-operator': 'error',
+		'prefer-object-has-own': 'error',
+		'prefer-template': 'error',
+		'radix': 'error',
+		'yoda': 'error',
+		'arrow-body-style': 'error',
+		'object-shorthand': 'error',
+		'prefer-arrow-callback': 'error',
+		'import/consistent-type-specifier-style': 'error',
+		'import/newline-after-import': 'error',
+		'import/no-duplicates': 'error',
+		'typescript/array-type': 'error',
+		'typescript/consistent-type-exports': 'error',
+		'typescript/consistent-type-imports': 'error',
+		'typescript/consistent-type-definitions': 'error',
+		'typescript/prefer-includes': 'error',
+		'typescript/return-await': 'error',
+		'unicorn/catch-error-name': 'error',
+		'unicorn/no-negated-condition': 'error',
+		'unicorn/no-typeof-undefined': 'error',
+		'unicorn/no-useless-promise-resolve-reject': 'error',
+		'unicorn/numeric-separators-style': 'error',
+		'unicorn/prefer-date-now': 'error',
+		'unicorn/prefer-node-protocol': 'error',
+		'unicorn/prefer-optional-catch-binding': 'error',
+		'unicorn/switch-case-braces': 'error',
+	},
+});
