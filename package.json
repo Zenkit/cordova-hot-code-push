@@ -1,6 +1,6 @@
 {
 	"name": "@zenkit-dev/cordova-hot-code-push-plugin",
-	"version": "2.0.0-dev.1",
+	"version": "2.0.0-dev.2",
 	"description": "Cordova plugin to update the web content of an app from a server",
 	"keywords": [
 		"code",
