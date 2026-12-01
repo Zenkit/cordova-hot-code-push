@@ -192,7 +192,7 @@ final class HCPPlugin: CDVPlugin, CDVPluginSchemeHandler {
 
 	/// Loads the start page through the app scheme (a file URL would be remapped by cordova-ios to an absolute path).
 	/// Verified: done when a page finishes loading after it. If none did and the web view isn't loading anymore, the navigation
-	/// was dropped and it's retried (3 times). A page that is still loading is waited for (up to 30 s), not interrupted.
+	/// was dropped and it's retried (`HCPReloadCheck`). A page that is still loading is waited for, not interrupted.
 	private func reloadStartPage(attempt: Int = 1) {
 		if pageLoadObserver == nil {
 			pageLoadObserver = NotificationCenter.default.addObserver(forName: NSNotification.Name.CDVPageDidLoad, object: nil, queue: .main) { [weak self] _ in
@@ -208,15 +208,17 @@ final class HCPPlugin: CDVPlugin, CDVPluginSchemeHandler {
 	}
 
 	private func checkReload(attempt: Int, waited: Int) {
-		DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+		let interval = HCPReloadCheck.interval
+		DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(interval)) { [weak self] in
 			guard let self, self.pendingReload == attempt else { return }
 			let loading = (self.webViewEngine.engineWebView as? WKWebView)?.isLoading ?? false
-			if loading, waited < 30 {
-				self.checkReload(attempt: attempt, waited: waited + 5)
-			} else if attempt < 3 {
+			switch HCPReloadCheck.decide(attempt: attempt, waited: waited + interval, loading: loading) {
+			case .wait:
+				self.checkReload(attempt: attempt, waited: waited + interval)
+			case .retry:
 				NSLog("[HCP] The reload didn't complete, retrying")
 				self.reloadStartPage(attempt: attempt + 1)
-			} else {
+			case .giveUp:
 				// The new release is already served: the old page must not keep running on its files.
 				// Like Android: the start URL (the current page can be Cordova's error page), without checking again.
 				NSLog("[HCP] The reload didn't complete, loading the start URL without checking")

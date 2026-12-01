@@ -21,6 +21,7 @@ import com.zenkit.hotcodepush.core.Manifest
 import com.zenkit.hotcodepush.core.MimeTypes
 import com.zenkit.hotcodepush.core.NativeVersion
 import com.zenkit.hotcodepush.core.Release
+import com.zenkit.hotcodepush.core.ReloadCheck
 import com.zenkit.hotcodepush.core.ServeDecision
 import com.zenkit.hotcodepush.core.ServingState
 import com.zenkit.hotcodepush.core.Startup
@@ -278,7 +279,7 @@ class HotCodePushPlugin : CordovaPlugin() {
 	/**
 	 * Loads the start page again (`recreatePlugins=false` keeps this plugin and its state). Verified like on iOS:
 	 * done when a page finishes loading after it. If none did and the web view isn't loading anymore, the navigation was
-	 * dropped and it's retried (3 times). A page that is still loading is waited for (up to 30 s), not interrupted.
+	 * dropped and it's retried ([ReloadCheck]). A page that is still loading is waited for, not interrupted.
 	 */
 	private fun reloadStartPage(attempt: Int) {
 		val url = launchUrl ?: return
@@ -286,25 +287,27 @@ class HotCodePushPlugin : CordovaPlugin() {
 		startPageServedSinceReload = false
 		Log.i(TAG, "Reloading $url")
 		webView.loadUrlIntoView(url, false)
-		checkReload(attempt, 0)
+		checkReload(attempt, 0L)
 	}
 
-	private fun checkReload(attempt: Int, waited: Int) {
+	private fun checkReload(attempt: Int, waitedMs: Long) {
 		main.postDelayed({
 			if (pendingReload != attempt) return@postDelayed
 			val loading = ((webView.view as? android.webkit.WebView)?.progress ?: 100) < 100
-			if (loading && waited < 30) {
-				checkReload(attempt, waited + 5)
-			} else if (attempt < 3) {
-				Log.w(TAG, "The reload didn't complete, retrying")
-				reloadStartPage(attempt + 1)
-			} else {
-				// The new release is already served: the old page must not keep running on its files
-				Log.w(TAG, "The reload didn't complete, loading the start page without waiting for it")
-				pendingReload = null
-				launchUrl?.let { webView.loadUrlIntoView(it, false) }
+			when (ReloadCheck.decide(attempt, waitedMs + ReloadCheck.INTERVAL_MS, loading)) {
+				ReloadCheck.Decision.WAIT -> checkReload(attempt, waitedMs + ReloadCheck.INTERVAL_MS)
+				ReloadCheck.Decision.RETRY -> {
+					Log.w(TAG, "The reload didn't complete, retrying")
+					reloadStartPage(attempt + 1)
+				}
+				ReloadCheck.Decision.GIVE_UP -> {
+					// The new release is already served: the old page must not keep running on its files
+					Log.w(TAG, "The reload didn't complete, loading the start page without waiting for it")
+					pendingReload = null
+					launchUrl?.let { webView.loadUrlIntoView(it, false) }
+				}
 			}
-		}, 5000)
+		}, ReloadCheck.INTERVAL_MS)
 	}
 
 	override fun onMessage(id: String, data: Any?): Any? {

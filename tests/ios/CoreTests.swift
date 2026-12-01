@@ -23,6 +23,20 @@ final class ManifestTests: XCTestCase {
 	}
 }
 
+final class ReloadCheckTests: XCTestCase {
+	func testDecisions() {
+		// a dropped navigation is retried after one interval, not after waiting
+		XCTAssertEqual(HCPReloadCheck.decide(attempt: 1, waited: HCPReloadCheck.interval, loading: false), .retry)
+		XCTAssertEqual(HCPReloadCheck.decide(attempt: 2, waited: HCPReloadCheck.interval, loading: false), .retry)
+		XCTAssertEqual(HCPReloadCheck.decide(attempt: 3, waited: HCPReloadCheck.interval, loading: false), .giveUp)
+		// a page that is still loading is waited for until maxWait
+		XCTAssertEqual(HCPReloadCheck.decide(attempt: 1, waited: HCPReloadCheck.interval, loading: true), .wait)
+		XCTAssertEqual(HCPReloadCheck.decide(attempt: 1, waited: HCPReloadCheck.maxWait - 1, loading: true), .wait)
+		XCTAssertEqual(HCPReloadCheck.decide(attempt: 1, waited: HCPReloadCheck.maxWait, loading: true), .retry)
+		XCTAssertEqual(HCPReloadCheck.decide(attempt: 3, waited: HCPReloadCheck.maxWait, loading: true), .giveUp)
+	}
+}
+
 final class ServingTests: XCTestCase {
 	let snapshot = HCPServingSnapshot(releaseURL: URL(fileURLWithPath: "/r"), activeFiles: ["index.html", "assets/app.js", "assets/new.js"], bundleFiles: ["index.html", "assets/app.js", "assets/old.js"])
 

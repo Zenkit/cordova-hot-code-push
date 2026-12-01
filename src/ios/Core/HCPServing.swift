@@ -81,6 +81,30 @@ public enum HCPRange: Equatable {
 	}
 }
 
+/// Checks the reload after an install, every `interval` seconds until a page finished loading the start page again.
+public enum HCPReloadCheck {
+	/// A dropped navigation (nothing loading, no page finished) is noticed after one interval.
+	public static let interval = 1
+	/// A page that is still loading is waited for this long, not interrupted.
+	public static let maxWait = 30
+	public static let maxAttempts = 3
+
+	public enum Decision: Equatable {
+		/// Check again after `interval`.
+		case wait
+		/// Load the start page again as the next attempt.
+		case retry
+		/// The last attempt failed: load the start page without checking it.
+		case giveUp
+	}
+
+	/// For a reload that hasn't finished `waited` seconds after the attempt started.
+	public static func decide(attempt: Int, waited: Int, loading: Bool) -> Decision {
+		if loading, waited < maxWait { return .wait }
+		return attempt < maxAttempts ? .retry : .giveUp
+	}
+}
+
 /// Thread-safe holder of the current snapshot.
 public final class HCPServingState {
 	private let lock = NSLock()

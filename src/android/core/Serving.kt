@@ -35,6 +35,31 @@ class ServingSnapshot(val releaseDir: File?, val activeFiles: Set<String>, val b
 	}
 }
 
+/** Checks the reload after an install, every [INTERVAL_MS] until a page finished loading the start page again. */
+object ReloadCheck {
+	/** A dropped navigation (nothing loading, no page finished) is noticed after one interval. */
+	const val INTERVAL_MS = 1000L
+	/** A page that is still loading is waited for this long, not interrupted. */
+	const val MAX_WAIT_MS = 30_000L
+	const val MAX_ATTEMPTS = 3
+
+	enum class Decision {
+		/** Check again after [INTERVAL_MS]. */
+		WAIT,
+		/** Load the start page again as the next attempt. */
+		RETRY,
+		/** The last attempt failed: load the start page without checking it. */
+		GIVE_UP,
+	}
+
+	/** For a reload that hasn't finished [waitedMs] after the attempt started. */
+	fun decide(attempt: Int, waitedMs: Long, loading: Boolean): Decision = when {
+		loading && waitedMs < MAX_WAIT_MS -> Decision.WAIT
+		attempt < MAX_ATTEMPTS -> Decision.RETRY
+		else -> Decision.GIVE_UP
+	}
+}
+
 class ServingState(initial: ServingSnapshot) {
 	@Volatile
 	var current: ServingSnapshot = initial

@@ -7,6 +7,7 @@ import com.zenkit.hotcodepush.core.HttpStatusException
 import com.zenkit.hotcodepush.core.Manifest
 import com.zenkit.hotcodepush.core.MimeTypes
 import com.zenkit.hotcodepush.core.NativeVersion
+import com.zenkit.hotcodepush.core.ReloadCheck
 import com.zenkit.hotcodepush.core.ServeDecision
 import com.zenkit.hotcodepush.core.ServingSnapshot
 import com.zenkit.hotcodepush.core.ServingState
@@ -141,6 +142,23 @@ class ManifestTest {
 			"https://x/www/assets/a%20b.js",
 			ApplicationConfig("""{"content_url":"https://x/www","release":"1a2b"}""".toByteArray()).urlForFile("assets/a b.js"),
 		)
+	}
+}
+
+class ReloadCheckTest {
+	@Test
+	fun decisions() {
+		val interval = ReloadCheck.INTERVAL_MS
+		val maxWait = ReloadCheck.MAX_WAIT_MS
+		// a dropped navigation is retried after one interval, not after waiting
+		assertEquals(ReloadCheck.Decision.RETRY, ReloadCheck.decide(1, interval, loading = false))
+		assertEquals(ReloadCheck.Decision.RETRY, ReloadCheck.decide(2, interval, loading = false))
+		assertEquals(ReloadCheck.Decision.GIVE_UP, ReloadCheck.decide(3, interval, loading = false))
+		// a page that is still loading is waited for until MAX_WAIT_MS
+		assertEquals(ReloadCheck.Decision.WAIT, ReloadCheck.decide(1, interval, loading = true))
+		assertEquals(ReloadCheck.Decision.WAIT, ReloadCheck.decide(1, maxWait - interval, loading = true))
+		assertEquals(ReloadCheck.Decision.RETRY, ReloadCheck.decide(1, maxWait, loading = true))
+		assertEquals(ReloadCheck.Decision.GIVE_UP, ReloadCheck.decide(3, maxWait, loading = true))
 	}
 }
 
